@@ -10,6 +10,8 @@ urlpatterns = [
     path('receiptify/', receiptify, name='receiptify'),
     # Discounted products page.
     path('home/discounted_products/', discounted_products, name='discounted_products'),
+    # Google Maps API proxy view.
+    path('maps_proxy/', maps_proxy, name='maps_proxy'),
     # Nearby supermarkets page.
     path('near_me/', near_me, name='near_me'),
     # Autosuggestions url.

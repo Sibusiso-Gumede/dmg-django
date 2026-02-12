@@ -1,7 +1,9 @@
 import json
+import requests
 from django.shortcuts import render
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse, HttpResponseBadRequest
 from dmg_django.settings import GOOGLE_API_KEY
+from django.views.decorators.http import require_GET
 from dmg_django_app.modules.transformation.transform_or_load import query_items, receipt
 from dmg_django_app.modules.common import Supermarkets
 
@@ -27,18 +29,51 @@ def discounted_products(request):
     context = {'supermarkets': query_items(request.GET.get('search-box'))}
     return render(request, 'dmg_django_app/discounted_products.html', context)
 
+@require_GET
+def maps_proxy(request):
+    """
+    Docstring for maps_proxy
+    
+    :param request: Description
+    :return: Description
+    :rtype: HttpResponse
+
+    A proxy endpoint that sends a request to the Google Maps Embed API server
+    and returns the response to the client.
+    """
+
+    query = request.GET.get('q', '').strip()
+
+    # Basic input validation: reject empty or suspiciously long queries.
+    if not query:
+        return HttpResponseBadRequest("Missing 'q' parameter.")
+    if len(query) > 500:
+        return HttpResponseBadRequest("Query parameter too long.")
+    # Only allow alphanumeric characters, spaces, +, commas, and hyphens.
+    if not re.match(r'^[\w\s,+\-]+$', query):
+        return HttpResponseBadRequest("Incalid characters in query.")
+    
+    google_url = "https://www.google.com/maps/embed/v1/search"
+    try:
+        response = requests.get(
+            google_url,
+            params={"key": GOOGLE_API_KEY, "q": query},
+            timeout=5
+        )
+        response.raise_for_status()
+    except requests.RequestException as e:
+        return HttpResponse(f"Error contacting Google Maps API: {e}", status=502)
+    
+    return HttpResponse(response.content,
+                        content_type=response.headers.get("Content-Type", "text/html")
+    )
+
 def near_me(request):
     """Displays supermarkets near the user."""
-    query_substring:str = ""
-    for supermarket in context.get('supermarket_names'):
-        query_substring += supermarket + '+'
-    query_substring = query_substring[:-2] #remove trailing plus sign.
+    supermarket_names = context.get('supermarket_names', [])
+    query_substring = "+".join(supermarket_names)
     
-    # I have included the API Key as part of the frontend script and
-    # actively working on a solution that will provide the same frontend functionality
-    # without exposing the API Key publicly.
-    # However, the current workaround is benign because API Restrictions are utilized.
-    return render(request, 'dmg_django_app/near_me.html', {"source": f"https://www.google.com/maps/embed/v1/search?key={GOOGLE_API_KEY}&q={query_substring}"})
+    return render(request, 'dmg_django_app/near_me.html', {"source": f"/maps_proxy/?q={query_substring}"})
 
 def get_receipt(request):
     """Generates slips of the listed products."""
