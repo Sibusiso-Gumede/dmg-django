@@ -1,3 +1,4 @@
+import re
 import json
 import requests
 from django.shortcuts import render
@@ -51,7 +52,7 @@ def maps_proxy(request):
         return HttpResponseBadRequest("Query parameter too long.")
     # Only allow alphanumeric characters, spaces, +, commas, and hyphens.
     if not re.match(r'^[\w\s,+\-]+$', query):
-        return HttpResponseBadRequest("Incalid characters in query.")
+        return HttpResponseBadRequest("Invalid characters in query.")
     
     google_url = "https://www.google.com/maps/embed/v1/search"
     try:
